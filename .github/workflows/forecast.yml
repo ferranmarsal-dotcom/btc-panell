@@ -61,7 +61,7 @@ jobs:
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Execució diària $(date -u +%F)"
           git push origin HEAD:main
-          git push origin HEAD:gh-pages
+          git push --force origin HEAD:gh-pages   # gh-pages és una còpia de main
       - name: Avisa si la previsió ha fallat
         if: steps.previsio.outcome == 'failure'
         run: |
