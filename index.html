@@ -73,6 +73,12 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-
 #chart{height:min(58vh,520px);background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;margin-top:6px}
 .legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px}
+#tfmStrip{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-left:4px solid #a855f7;border-radius:8px;padding:14px 16px}
+#tfmStrip h3{margin:0 0 8px;font-size:16px}
+#tfmStrip .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 16px}
+@media(max-width:620px){#tfmStrip .g3{grid-template-columns:minmax(0,1fr)}}
+#tfmStrip .g3 b{display:block;font-family:"Inter Tight",sans-serif;font-size:20px}
+#tfmStrip p{margin:8px 0 0;font-size:13px}
 </style>
 <section>
   <div class="chartbar">
@@ -88,6 +94,7 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-
     <span>▲ compra / ▼ venda de la regla seleccionada</span>
     <span id="tfmLegend" hidden><i style="background:#a855f7"></i>TimesFM (previsió i banda 80 %)</span>
   </div>
+  <div id="tfmStrip" hidden></div>
 </section>
 
 <style>
@@ -131,7 +138,7 @@ th:first-child,td:first-child{text-align:left}
 <section class="foot">
   <div class="g" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
     <label style="flex-direction:row;align-items:center;gap:8px">
-      <button type="button" id="tfmBtn">Carrega previsió TimesFM (.json)</button>
+      <button type="button" id="tfmBtn">Carrega una altra previsió (.json)</button>
       <input type="file" id="tfmFile" accept=".json,application/json" hidden>
     </label>
     <span id="tfmInfo" class="mute"></span>
@@ -356,6 +363,31 @@ function drawTfm() {
   $('tfmLegend').hidden = false;
 }
 
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const dm = d => d.slice(8, 10) + '/' + d.slice(5, 7);
+function showTfm(j) {
+  tfm = j;
+  const read = {LONG: 'alcista', SHORT: 'baixista', FLAT: 'sense direcció clara'}[j.signal] || esc(j.signal);
+  const age = Math.floor(Date.now() / 86400000) - Date.parse(j.last_close_date + 'T00:00:00Z') / 86400000 - 1;
+  const t = j.track, tr = t && t.evaluated
+    ? `Previsions ja vençudes: ${fmt(t.evaluated)} · preu real dins la banda: ${fmt(t.inside_band)} · direcció encertada: ${fmt(t.direction_hits)}.`
+    : 'Encara no hi ha cap previsió vençuda per comprovar-ne l\'encert.';
+  $('tfmStrip').innerHTML = `<h3>TimesFM · previsió a ${fmt(j.horizon)} dies (fins al ${dm(j.forecast_dates.at(-1))})</h3>
+    <div class="g3"><div><span class="mute">Preu previst</span><b>${usd(j.point.at(-1))} (${pct(j.expected_return_pct / 100, 2)})</b></div>
+    <div><span class="mute">Banda 80 %</span><b>${usd(j.q10.at(-1))} – ${usd(j.q90.at(-1))}</b></div>
+    <div><span class="mute">Lectura</span><b>${read}</b></div></div>
+    <p class="mute">${age > 1 ? `<span style="color:var(--red);font-weight:600">Previsió antiga, calculada amb el tancament del ${dm(j.last_close_date)}.</span> ` : `Calculada amb el tancament del ${dm(j.last_close_date)}. `}${tr} Serveix per mesurar el risc, no per decidir compres o vendes.</p>`;
+  $('tfmStrip').hidden = false;
+}
+async function loadTfmAuto() {
+  for (const u of ['https://raw.githubusercontent.com/ferranmarsal-dotcom/btc-panell/main/data/forecast.json', 'data/forecast.json']) {
+    try {
+      const r = await fetch(u + '?t=' + Math.floor(Date.now() / 3e5)); if (!r.ok) continue;
+      const j = await r.json(); if (j.point && j.forecast_dates) { showTfm(j); return; }
+    } catch (e) {}
+  }
+}
+
 function setRange() {
   if (!bars.length) return;
   const to = bars[bars.length - 1].time + (tfm ? 8 * 86400 : 2 * 86400);
@@ -380,8 +412,8 @@ $('ranges').addEventListener('click', e => { const b = e.target.closest('button'
 $('tfmBtn').addEventListener('click', () => $('tfmFile').click());
 $('tfmFile').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { const j = JSON.parse(await f.text()); if (!j.point || !j.forecast_dates) throw 0; tfm = j;
-    $('tfmInfo').textContent = `TimesFM ${j.horizon} dies des del ${j.last_close_date}: ${j.signal}, ${pct(j.expected_return_pct / 100, 2)}`;
+  try { const j = JSON.parse(await f.text()); if (!j.point || !j.forecast_dates) throw 0; showTfm(j);
+    $('tfmInfo').textContent = 'Previsió carregada des del fitxer.';
     drawTfm(); setRange(); renderRisk();
   } catch (err) { $('tfmInfo').textContent = 'Aquest fitxer no és una previsió de btc_timesfm.py'; }
 });
@@ -389,10 +421,10 @@ $('tfmFile').addEventListener('change', async e => {
 /* ---------- arrencada ---------- */
 (async () => {
   try {
-    await loadHistory(); drawChart(); renderSignals(); renderRisk(); renderLive();
+    await loadHistory(); await loadTfmAuto(); drawChart(); renderSignals(); renderRisk(); renderLive();
   } catch (e) { $('chg').textContent = 'No s\'han pogut carregar les dades. Si ho veus dins d\'una vista prèvia, obre la pàgina en un navegador (Safari, Chrome).'; setConn(false, 'sense dades'); }
   connect();
-  setInterval(async () => { try { await loadHistory(); drawChart(); renderSignals(); renderLive(); } catch (e) {} }, 5 * 60 * 1000);
+  setInterval(async () => { try { await loadHistory(); await loadTfmAuto(); drawChart(); renderSignals(); renderLive(); } catch (e) {} }, 5 * 60 * 1000);
 })();
 }
 </script>

@@ -1,0 +1,7 @@
+timesfm==3.0.2
+safetensors
+huggingface_hub
+numpy
+pandas
+requests
+matplotlib
