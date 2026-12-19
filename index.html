@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BTC · panell de senyals</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#eef1f3,#1f2327);--ink:light-dark(#0b0d0f,#f2f4f5);--mute:light-dark(#56606a,#98a2ab);--line:light-dark(#b9c2ca,#2e343a);--red:#e8251a;--buy:light-dark(#0a7d4f,#2fd48f);--sell:#e8251a;--flat:light-dark(#56606a,#98a2ab)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;letter-spacing:-.01em}
+.wrap{max-width:1240px;margin:0 auto;padding:16px}
+button,input{font:inherit;font-size:16px;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input{background:var(--panel);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 10px;width:100%}
+.mute{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-items:end;padding:8px 0 16px;border-bottom:3px solid var(--ink)}
+#price{font-size:clamp(40px,8vw,72px);line-height:1;margin:4px 0 0}
+#chg{font-size:18px;font-weight:600}
+.status{display:flex;gap:8px;align-items:center;font-size:13px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mute)}
+.dot.on{background:var(--buy)}.dot.off{background:var(--red)}
+</style>
+<header>
+  <div>
+    <div class="mute">BTC/USD · preu en directe (Coinbase)</div>
+    <div class="num" id="price">—</div>
+    <div id="chg" class="mute">carregant dades…</div>
+  </div>
+  <div class="status"><span class="dot" id="dot"></span><span id="conn">connectant…</span></div>
+</header>
+
+<style>
+#verdict{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr);gap:16px;padding:20px 0}
+@media(max-width:820px){#verdict{grid-template-columns:minmax(0,1fr)}}
+.big{background:var(--ink);color:var(--bg);border-radius:8px;padding:20px;display:flex;flex-direction:column;gap:6px}
+.big h2{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0}
+.big .mute{color:light-dark(#b9c2ca,#56606a)}
+.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:620px){.rules{grid-template-columns:minmax(0,1fr)}}
+.rule{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:6px;cursor:pointer;text-align:left}
+.rule[aria-pressed=true]{background:var(--panel);color:var(--ink);border:3px solid var(--ink)}
+.rule h3{margin:0;font-size:15px}
+.act{font-family:"Inter Tight",sans-serif;font-weight:700;font-size:24px;line-height:1.1}
+.BUY{color:var(--buy)}.SELL{color:var(--sell)}.HOLD{color:var(--buy)}.OUT{color:var(--flat)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px;font-size:13px}
+.stats b{font-weight:600}
+.prov{font-size:13px;color:var(--red);font-weight:600}
+</style>
+<section id="verdict">
+  <div class="big">
+    <div class="mute">Consens de les 3 regles · barres diàries</div>
+    <h2 id="consensus">—</h2>
+    <div id="consensusTxt" class="mute"></div>
+  </div>
+  <div class="rules" id="rules"></div>
+</section>
+
+<style>
+.chartbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.chartbar .g{display:flex;gap:6px;flex-wrap:wrap}
+#chart{height:min(58vh,520px);background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;margin-top:6px}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px}
+</style>
+<section>
+  <div class="chartbar">
+    <h2 style="margin:0;font-size:20px" id="chartTitle">Gràfic diari</h2>
+    <div class="g" id="ranges">
+      <button data-r="180">6M</button><button data-r="365" aria-pressed="true">1A</button><button data-r="730">2A</button><button data-r="0">Tot</button>
+    </div>
+  </div>
+  <div id="chart"></div>
+  <div class="legend">
+    <span><i style="background:#2f7de1"></i>Mitjana 50 dies</span>
+    <span><i style="background:#e8a21a"></i>Mitjana 200 dies</span>
+    <span>▲ compra / ▼ venda de la regla seleccionada</span>
+    <span id="tfmLegend" hidden><i style="background:#a855f7"></i>TimesFM (previsió i banda 80 %)</span>
+  </div>
+</section>
+
+<style>
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:24px 0}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px}
+.card h2{margin:0 0 4px;font-size:20px}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;border-top:1px solid var(--line);padding-top:10px}
+.kv b{font-family:"Inter Tight",sans-serif;font-size:18px;text-align:right}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+.scroll{overflow-x:auto}
+</style>
+<section class="cols">
+  <div class="card">
+    <h2>Risc de la propera operació</h2>
+    <div class="mute">Stop a 2 × ATR(14) per sota del preu i mida perquè, si salta, perdis només el % que triïs del capital.</div>
+    <div class="form">
+      <label>Capital (USD)<input id="cap" type="number" min="0" step="100" value="10000"></label>
+      <label>Risc per operació (%)<input id="risk" type="number" min="0.1" max="10" step="0.1" value="1"></label>
+    </div>
+    <div class="kv" id="riskOut"></div>
+  </div>
+  <div class="card">
+    <h2>Historial de les regles</h2>
+    <div class="mute">Simulació sobre barres diàries tancades, sense mirar el futur. Inclou comissions.</div>
+    <div class="form">
+      <label>Comissió per operació (pb)<input id="fee" type="number" min="0" step="1" value="10"></label>
+      <label>Des de<input id="from" type="date" value="2023-01-01"></label>
+    </div>
+    <div class="scroll"><table id="bt"></table></div>
+  </div>
+</section>
+
+<style>
+.foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border-top:3px solid var(--ink);padding:16px 0 32px;font-size:13px}
+</style>
+<section class="foot">
+  <div class="g" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <label style="flex-direction:row;align-items:center;gap:8px">
+      <button type="button" id="tfmBtn">Carrega previsió TimesFM (.json)</button>
+      <input type="file" id="tfmFile" accept=".json,application/json" hidden>
+    </label>
+    <span id="tfmInfo" class="mute"></span>
+  </div>
+  <div class="mute" style="max-width:640px">Senyals basats en regles tècniques. Ensenyen què diu cada regla i com hauria funcionat; no saben què farà el preu. No és consell d'inversió: decideixes tu, i primer en paper trading.</div>
+</section>
+
+</div>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const fmt = (v, d = 0) => v == null || isNaN(v) ? '—' : v.toLocaleString('ca-ES', {minimumFractionDigits: d, maximumFractionDigits: d});
+const usd = v => fmt(v) + ' $';
+const pct = (v, d = 1) => v == null || isNaN(v) ? '—' : (v >= 0 ? '+' : '') + fmt(v * 100, d) + ' %';
+const dark = () => matchMedia('(prefers-color-scheme: dark)').matches;
+
+let bars = [];            // {time(s), open, high, low, close} — l'últim és el dia en curs (provisional)
+let live = null, sel = 'trend', range = 365, tfm = null;
+let chart, candles, s50, s200, tfmLines = [];
+
+/* ---------- indicadors ---------- */
+const sma = (a, n) => a.map((_, i) => i < n - 1 ? null : a.slice(i - n + 1, i + 1).reduce((x, y) => x + y, 0) / n);
+function rsi(c, n = 14) {
+  const out = Array(c.length).fill(null); let g = 0, l = 0;
+  for (let i = 1; i < c.length; i++) {
+    const d = c[i] - c[i - 1], up = Math.max(d, 0), dn = Math.max(-d, 0);
+    if (i <= n) { g += up; l += dn; if (i === n) { g /= n; l /= n; out[i] = 100 - 100 / (1 + g / (l || 1e-9)); } }
+    else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; out[i] = 100 - 100 / (1 + g / (l || 1e-9)); }
+  }
+  return out;
+}
+function atr(b, n = 14) {
+  const out = Array(b.length).fill(null); let a = 0;
+  for (let i = 1; i < b.length; i++) {
+    const tr = Math.max(b[i].high - b[i].low, Math.abs(b[i].high - b[i - 1].close), Math.abs(b[i].low - b[i - 1].close));
+    if (i <= n) { a += tr; if (i === n) out[i] = a /= n; } else out[i] = a = (a * (n - 1) + tr) / n;
+  }
+  return out;
+}
+
+/* ---------- regles: posició (1 dins / 0 fora) al tancament de cada barra ---------- */
+const RULES = {
+  trend: {name: 'Tendència 50/200', desc: 'Dins si el preu i la mitjana de 50 dies són per sobre de la de 200.',
+    pos(b) { const c = b.map(x => x.close), m50 = sma(c, 50), m200 = sma(c, 200);
+      return c.map((v, i) => m200[i] != null && v > m200[i] && m50[i] > m200[i] ? 1 : 0); }},
+  donchian: {name: 'Ruptura 20/10', desc: 'Compra en superar el màxim de 20 dies; ven en perdre el mínim de 10.',
+    pos(b) { let p = 0; return b.map((x, i) => {
+      if (i < 20) return 0;
+      const hi = Math.max(...b.slice(i - 20, i).map(y => y.high)), lo = Math.min(...b.slice(i - 10, i).map(y => y.low));
+      if (!p && x.close > hi) p = 1; else if (p && x.close < lo) p = 0; return p; }); }},
+  rsi: {name: 'Rebot RSI 30/55', desc: 'Compra quan el RSI(14) baixa de 30; ven quan supera 55.',
+    pos(b) { const r = rsi(b.map(x => x.close)); let p = 0;
+      return r.map(v => { if (v == null) return 0; if (!p && v < 30) p = 1; else if (p && v > 55) p = 0; return p; }); }},
+};
+
+function action(pos) {
+  const n = pos.length, now = pos[n - 1], prev = pos[n - 2];
+  if (now && !prev) return ['BUY', 'COMPRA'];
+  if (!now && prev) return ['SELL', 'VENDA'];
+  return now ? ['HOLD', 'MANTENIR'] : ['OUT', 'FORA · ESPERAR'];
+}
+
+function backtest(b, pos, fromT, feeBps) {
+  const fee = feeBps / 1e4; let eq = 1, peak = 1, dd = 0, bh = 1, trades = 0, wins = 0, entry = null, inDays = 0, n = 0;
+  for (let i = 1; i < b.length; i++) {
+    if (b[i].time < fromT) continue;
+    const r = b[i].close / b[i - 1].close - 1;
+    if (n === 0 && pos[i - 1]) { entry = b[i - 1].close; eq *= 1 - fee; }
+    n++; bh *= 1 + r;
+    if (pos[i - 1]) { eq *= 1 + r; inDays++; }
+    if (pos[i] !== pos[i - 1] && n > 0) {
+      eq *= 1 - fee;
+      if (pos[i]) entry = b[i].close; else if (entry) { trades++; if (b[i].close > entry) wins++; entry = null; }
+    }
+    peak = Math.max(peak, eq); dd = Math.min(dd, eq / peak - 1);
+  }
+  return {ret: eq - 1, bh: bh - 1, dd, trades, win: trades ? wins / trades : null, expo: n ? inDays / n : 0};
+}
+
+/* ---------- dades ---------- */
+async function loadHistory() {
+  let all = [], token = null;
+  do {
+    const u = new URL('https://data.alpaca.markets/v1beta3/crypto/us/bars');
+    u.search = new URLSearchParams({symbols: 'BTC/USD', timeframe: '1Day', start: '2021-01-01T00:00:00Z', limit: '10000', ...(token ? {page_token: token} : {})});
+    const j = await (await fetch(u)).json();
+    all = all.concat(j.bars?.['BTC/USD'] || []); token = j.next_page_token;
+  } while (token);
+  bars = all.map(x => ({time: Math.floor(Date.parse(x.t) / 1000), open: x.o, high: x.h, low: x.l, close: x.c}));
+  if (live) applyLive(live);
+}
+
+function applyLive(p) {
+  live = p;
+  const last = bars[bars.length - 1]; if (!last) return;
+  const dayT = Math.floor(Date.now() / 86400000) * 86400;
+  if (last.time < dayT) bars.push({time: dayT, open: last.close, high: p, low: p, close: p});
+  else { last.close = p; last.high = Math.max(last.high, p); last.low = Math.min(last.low, p); }
+}
+
+let ws, wsTimer, pollTimer, lastTick = 0;
+function setConn(ok, txt) { $('dot').className = 'dot ' + (ok ? 'on' : 'off'); $('conn').textContent = txt; }
+function connect() {
+  try { ws = new WebSocket('wss://ws-feed.exchange.coinbase.com'); } catch (e) { return poll(); }
+  ws.onopen = () => { ws.send(JSON.stringify({type: 'subscribe', product_ids: ['BTC-USD'], channels: ['ticker']})); setConn(true, 'en directe'); };
+  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.type === 'ticker' && m.price) onTick(+m.price); };
+  ws.onclose = ws.onerror = () => { setConn(false, 'reconnectant…'); clearTimeout(wsTimer); wsTimer = setTimeout(connect, 5000); poll(); };
+}
+function poll() {
+  if (pollTimer) return;
+  pollTimer = setInterval(async () => {
+    if (Date.now() - lastTick < 8000) return;
+    try { const j = await (await fetch('https://api.exchange.coinbase.com/products/BTC-USD/ticker')).json(); if (j.price) onTick(+j.price, true); } catch (e) {}
+  }, 10000);
+}
+
+let frame = 0;
+function onTick(p, polled) {
+  lastTick = Date.now(); applyLive(p);
+  if (polled) setConn(true, 'actualitzant cada 10 s');
+  if (!frame) frame = requestAnimationFrame(() => { frame = 0; renderLive(); });
+}
+
+/* ---------- pintar ---------- */
+function renderLive() {
+  if (!bars.length) return;
+  const last = bars[bars.length - 1], prevClose = bars[bars.length - 2].close;
+  $('price').textContent = usd(last.close);
+  const c = last.close / prevClose - 1;
+  $('chg').textContent = `${pct(c, 2)} des del tancament d'ahir (00:00 UTC) · ${new Date().toLocaleTimeString('ca-ES')}`;
+  $('chg').style.color = c >= 0 ? 'var(--buy)' : 'var(--sell)';
+  document.title = `${fmt(last.close)} $ · BTC senyals`;
+  candles?.update(last);
+  if (Date.now() - lastSig > 2000) { lastSig = Date.now(); renderSignals(true); }
+  renderRisk();
+}
+
+let lastOfficial = null, lastSig = 0;
+function renderSignals(liveOnly) {
+  const closed = bars.slice(0, -1), fee = +$('fee').value || 0, fromT = Date.parse($('from').value || '2023-01-01') / 1000;
+  let inCount = 0, html = '', rows = '';
+  const official = {};
+  for (const [k, r] of Object.entries(RULES)) {
+    const pos = r.pos(closed), [cls, txt] = action(pos);
+    official[k] = cls;
+    const prov = action(r.pos(bars))[0], provTxt = action(r.pos(bars))[1];
+    if (pos[pos.length - 1]) inCount++;
+    const bt = backtest(closed, pos, fromT, fee);
+    html += `<button class="rule" data-k="${k}" aria-pressed="${k === sel}">
+      <h3>${r.name}</h3><div class="act ${cls}">${txt}</div>
+      <div class="mute" style="font-size:13px">${r.desc}</div>
+      ${prov !== cls ? `<div class="prov">Si tanqués ara: ${provTxt}</div>` : ''}
+      <div class="stats"><span>Rendiment</span><b>${pct(bt.ret, 0)}</b><span>Caiguda màx.</span><b>${pct(bt.dd, 0)}</b></div></button>`;
+    rows += `<tr><td>${r.name}</td><td>${pct(bt.ret, 0)}</td><td>${pct(bt.dd, 0)}</td><td>${bt.trades}</td><td>${bt.win == null ? '—' : fmt(bt.win * 100) + ' %'}</td><td>${fmt(bt.expo * 100)} %</td></tr>`;
+  }
+  const bh = backtest(closed, closed.map(() => 1), fromT, 0);
+  rows += `<tr><td>Comprar i mantenir</td><td>${pct(bh.bh, 0)}</td><td>${pct(bh.dd, 0)}</td><td>—</td><td>—</td><td>100 %</td></tr>`;
+  $('rules').innerHTML = html;
+  $('bt').innerHTML = `<thead><tr><th>Regla</th><th>Rend.</th><th>Caiguda màx.</th><th>Operacions</th><th>Encerts</th><th>Temps dins</th></tr></thead><tbody>${rows}</tbody>`;
+  const words = ['Cap regla dins', '1 de 3 regles dins', '2 de 3 regles dins', 'Les 3 regles dins'];
+  $('consensus').textContent = words[inCount];
+  $('consensusTxt').textContent = inCount === 0 ? 'Cap regla aconsella estar comprat al tancament d\'ahir.'
+    : inCount === 3 ? 'Totes tres regles estan comprades. Mira el risc abans d\'entrar.'
+    : 'Les regles no coincideixen: senyal feble.';
+  const key = JSON.stringify(official);
+  if (lastOfficial && key !== lastOfficial) { document.title = '● Senyal nou · BTC'; beep(); }
+  lastOfficial = key;
+  if (!liveOnly) drawMarkers();
+}
+
+function renderRisk() {
+  const closed = bars.slice(0, -1), a = atr(closed), A = a[a.length - 1], p = bars[bars.length - 1].close;
+  const cap = +$('cap').value || 0, risk = (+$('risk').value || 0) / 100;
+  const stop = p - 2 * A, perUnit = p - stop, qty = perUnit > 0 ? cap * risk / perUnit : 0, notional = qty * p;
+  const rows = [['ATR(14) diari', usd(A) + ` (${fmt(A / p * 100, 1)} %)`], ['Stop suggerit', usd(stop)], ['Distància a l\'stop', pct(-perUnit / p)],
+    ['Mida de la posició', fmt(qty, 4) + ' BTC'], ['Import', usd(Math.min(notional, cap)) + (notional > cap ? ' (limitat al capital)' : '')], ['Pèrdua si salta l\'stop', usd(Math.min(qty, cap / p) * perUnit)]];
+  if (tfm) rows.push(['Banda TimesFM 80 % (final)', `${usd(tfm.q10.at(-1))} – ${usd(tfm.q90.at(-1))}`]);
+  $('riskOut').innerHTML = rows.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('');
+}
+
+function buildChart() {
+  const el = $('chart'), d = dark();
+  chart = LightweightCharts.createChart(el, {autoSize: true,
+    layout: {background: {color: 'transparent'}, textColor: d ? '#98a2ab' : '#56606a', fontFamily: 'Inter'},
+    grid: {vertLines: {color: d ? '#262b30' : '#dde2e6'}, horzLines: {color: d ? '#262b30' : '#dde2e6'}},
+    rightPriceScale: {borderColor: d ? '#2e343a' : '#b9c2ca'}, timeScale: {borderColor: d ? '#2e343a' : '#b9c2ca'},
+    localization: {priceFormatter: v => fmt(v) + ' $'}});
+  candles = chart.addCandlestickSeries({upColor: d ? '#2fd48f' : '#0a7d4f', downColor: '#e8251a', borderVisible: false,
+    wickUpColor: d ? '#2fd48f' : '#0a7d4f', wickDownColor: '#e8251a'});
+  s50 = chart.addLineSeries({color: '#2f7de1', lineWidth: 2, priceLineVisible: false, lastValueVisible: false});
+  s200 = chart.addLineSeries({color: '#e8a21a', lineWidth: 2, priceLineVisible: false, lastValueVisible: false});
+}
+
+function drawChart() {
+  if (!chart) buildChart();
+  candles.setData(bars.map(b => ({...b})));
+  const c = bars.map(b => b.close), m50 = sma(c, 50), m200 = sma(c, 200);
+  s50.setData(bars.map((b, i) => m50[i] == null ? null : {time: b.time, value: m50[i]}).filter(Boolean));
+  s200.setData(bars.map((b, i) => m200[i] == null ? null : {time: b.time, value: m200[i]}).filter(Boolean));
+  drawTfm(); drawMarkers(); setRange();
+}
+
+function drawMarkers() {
+  if (!candles) return;
+  const closed = bars.slice(0, -1), pos = RULES[sel].pos(closed), m = [];
+  for (let i = 1; i < pos.length; i++) if (pos[i] !== pos[i - 1])
+    m.push(pos[i] ? {time: closed[i].time, position: 'belowBar', color: dark() ? '#2fd48f' : '#0a7d4f', shape: 'arrowUp', text: 'C'}
+                  : {time: closed[i].time, position: 'aboveBar', color: '#e8251a', shape: 'arrowDown', text: 'V'});
+  candles.setMarkers(m);
+  $('chartTitle').textContent = 'Gràfic diari · ' + RULES[sel].name;
+}
+
+function drawTfm() {
+  tfmLines.forEach(s => chart.removeSeries(s)); tfmLines = [];
+  if (!tfm) return;
+  const t = tfm.forecast_dates.map(d => Date.parse(d + 'T00:00:00Z') / 1000);
+  const base = bars.find(b => b.time === Date.parse(tfm.last_close_date + 'T00:00:00Z') / 1000);
+  const mk = (arr, style) => { const s = chart.addLineSeries({color: '#a855f7', lineWidth: 2, lineStyle: style, priceLineVisible: false, lastValueVisible: false});
+    s.setData([...(base ? [{time: base.time, value: base.close}] : []), ...t.map((x, i) => ({time: x, value: arr[i]}))]); tfmLines.push(s); };
+  mk(tfm.point, 0); mk(tfm.q10, 2); mk(tfm.q90, 2);
+  $('tfmLegend').hidden = false;
+}
+
+function setRange() {
+  if (!bars.length) return;
+  const to = bars[bars.length - 1].time + (tfm ? 8 * 86400 : 2 * 86400);
+  const from = range ? to - range * 86400 : bars[0].time;
+  chart.timeScale().setVisibleRange({from, to});
+}
+
+function beep() {
+  try { const a = new AudioContext(), o = a.createOscillator(); o.frequency.value = 880; o.connect(a.destination); o.start(); o.stop(a.currentTime + .25); } catch (e) {}
+}
+
+/* ---------- controls ---------- */
+const saved = (() => { try { return JSON.parse(localStorage.getItem('btcPanell') || '{}'); } catch (e) { return {}; } })();
+for (const id of ['cap', 'risk', 'fee', 'from']) if (saved[id] != null) $(id).value = saved[id];
+if (saved.sel && RULES[saved.sel]) sel = saved.sel;
+const save = () => { try { localStorage.setItem('btcPanell', JSON.stringify({cap: $('cap').value, risk: $('risk').value, fee: $('fee').value, from: $('from').value, sel})); } catch (e) {} };
+for (const id of ['cap', 'risk']) $(id).addEventListener('input', () => { renderRisk(); save(); });
+for (const id of ['fee', 'from']) $(id).addEventListener('input', () => { renderSignals(); save(); });
+$('rules').addEventListener('click', e => { const b = e.target.closest('.rule'); if (!b) return; sel = b.dataset.k; save(); renderSignals(); });
+$('ranges').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  range = +b.dataset.r; [...$('ranges').children].forEach(x => x.setAttribute('aria-pressed', x === b)); setRange(); });
+$('tfmBtn').addEventListener('click', () => $('tfmFile').click());
+$('tfmFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const j = JSON.parse(await f.text()); if (!j.point || !j.forecast_dates) throw 0; tfm = j;
+    $('tfmInfo').textContent = `TimesFM ${j.horizon} dies des del ${j.last_close_date}: ${j.signal}, ${pct(j.expected_return_pct / 100, 2)}`;
+    drawTfm(); setRange(); renderRisk();
+  } catch (err) { $('tfmInfo').textContent = 'Aquest fitxer no és una previsió de btc_timesfm.py'; }
+});
+
+/* ---------- arrencada ---------- */
+(async () => {
+  try {
+    await loadHistory(); drawChart(); renderSignals(); renderRisk(); renderLive();
+  } catch (e) { $('chg').textContent = 'No s\'han pogut carregar les dades. Si ho veus dins d\'una vista prèvia, obre la pàgina en un navegador (Safari, Chrome).'; setConn(false, 'sense dades'); }
+  connect();
+  setInterval(async () => { try { await loadHistory(); drawChart(); renderSignals(); renderLive(); } catch (e) {} }, 5 * 60 * 1000);
+})();
+}
+</script>
+</body>
+</html>
