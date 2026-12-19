@@ -18,3 +18,12 @@ f = requests.get("https://raw.githubusercontent.com/ferranmarsal-dotcom/btc-pane
 ```
 
 `data/forecast_log.csv` guarda cada previsió per comparar-la després amb el preu real.
+
+## Sistema diari
+
+La mateixa tasca executa després `executa_diari.py`: calcula les tres regles, l'stop i la mida de la
+posició (amb la banda de TimesFM), desa una fila a `registre/diari.csv` i envia un avís per Telegram.
+
+L'avís necessita dos secrets del repositori (Settings → Secrets and variables → Actions):
+`TELEGRAM_BOT_TOKEN` i `TELEGRAM_CHAT_ID`. Opcionalment, les variables `CAPITAL`, `RISC_PCT` i
+`REGLA_OPERATIVA` (`ruptura`, `tendencia`, `rsi` o `consens`).

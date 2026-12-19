@@ -1,17 +1,24 @@
-name: Previsió TimesFM diària
+name: Sistema BTC diari
 
 on:
   schedule:
     - cron: "20 0 * * *"   # 00:20 UTC, després del tancament diari de BTC
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/forecast.yml"
+      - "forecast/**"
+      - "sistema/**"
+      - "executa_diari.py"
 
 permissions:
   contents: write
 
-concurrency: forecast
+concurrency: sistema-diari
 
 jobs:
-  forecast:
+  diari:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -23,23 +30,40 @@ jobs:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: forecast/requirements.txt
+      - name: Proves
+        run: python -m unittest discover -s tests
       - name: Memòria cau del model
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
           key: hf-timesfm-2.5-200m
-      - name: Instal·la dependències
+      - name: Previsió TimesFM
+        id: previsio
+        continue-on-error: true
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install -r forecast/requirements.txt
-      - name: Calcula la previsió
-        run: python forecast/run_daily.py
-      - name: Desa la previsió
+          python forecast/run_daily.py
+      - name: Regles, risc, diari i avís de Telegram
+        env:
+          PREVISIO_FITXER: data/forecast.json
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          CAPITAL: ${{ vars.CAPITAL }}
+          RISC_PCT: ${{ vars.RISC_PCT }}
+          REGLA_OPERATIVA: ${{ vars.REGLA_OPERATIVA }}
+        run: python executa_diari.py
+      - name: Desa la previsió i el diari
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data
+          git add data registre
           if git diff --cached --quiet; then exit 0; fi
-          git commit -m "Previsió TimesFM $(date -u +%F)"
+          git commit -m "Execució diària $(date -u +%F)"
           git push origin HEAD:main
           git push origin HEAD:gh-pages
+      - name: Avisa si la previsió ha fallat
+        if: steps.previsio.outcome == 'failure'
+        run: |
+          echo "La previsió de TimesFM ha fallat; la resta s'ha executat amb la previsió anterior."
+          exit 1
