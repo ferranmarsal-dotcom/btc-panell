@@ -1,2 +1,3 @@
 data,tancament,tendencia,ruptura,rsi,consens,regles_dins,regla_operativa,accio_operativa,timesfm_data,timesfm_previst,timesfm_q10,timesfm_q90,timesfm_banda_pct,stop,origen_stop,unitats,import,paper
 2026-12-18,45698.63,FORA,FORA,MANTENIR,FORA,1,ruptura,FORA,2026-12-18,46089.0625,40639.8906,52440.3125,25.822,39611.01,2 x ATR(14),0.016427,750.68,
+2026-12-19,47043.5875,FORA,FORA,MANTENIR,FORA,1,ruptura,FORA,2026-12-19,47456.4922,42319.6719,54023.9453,24.88,41139.04,2 x ATR(14),0.016936,796.74,
